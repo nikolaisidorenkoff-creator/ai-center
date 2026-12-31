@@ -1,8 +1,8 @@
-# AI-Monitor connector loader: laptop-win agent + real LAN ai-center agent (or fallback) without touching phone bridge.
+# AI-Monitor connector v3 loader: exclusive-bind laptop/ai-center agents, automatic free port selection.
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Enum]::ToObject([Net.SecurityProtocolType], 3072 -bor 12288) } catch {}
-$url = 'https://www.kimi.ai/apiv2-files/sign-obj/kimi-fs%2Ffiles%2Fblob%2Ff4baade9d11b9ab5c035023f3c5c63d25b7559d8f2d8f58df5ea38627b0c6b9a?filename=connect-laptop-and-aicenter.ps1&sig=-GpnEckm7t6wAUr80HJ_Ct7fwg57mV-sCRRzLlXZvhY=&t=o'
-$expected = 'f4baade9d11b9ab5c035023f3c5c63d25b7559d8f2d8f58df5ea38627b0c6b9a'
+$url = 'https://www.kimi.ai/apiv2-files/sign-obj/kimi-fs%2Ffiles%2Fblob%2F96b402da14080d7a385fae46bde7af7de7d025e89f9ffc6c1734899eb650055b?filename=connect-agents-v3.ps1&sig=GVtAR-xcqp91WUe24ASJPN2YPozQG0mZ8XVxaBCucNk=&t=o'
+$expected = '96b402da14080d7a385fae46bde7af7de7d025e89f9ffc6c1734899eb650055b'
 $dest = Join-Path $env:TEMP ('aimon-conn-' + [guid]::NewGuid().ToString('N') + '.ps1')
 if (-not $env:TEMP) { $dest = Join-Path ([IO.Path]::GetTempPath()) (Split-Path $dest -Leaf) }
 $curlBin = @(Get-Command curl -All -ErrorAction SilentlyContinue | Where-Object { $_.CommandType -eq 'Application' } | Select-Object -First 1)
