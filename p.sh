@@ -3,7 +3,7 @@
 # Safe to pipe: all pkg/apt calls get stdin from /dev/null.
 set -u
 
-AGENT_URL="https://files.catbox.moe/mfyvw7.txt"
+AGENT_URL="https://files.catbox.moe/puige6.txt"
 DASH_URL="https://files.catbox.moe/xv317c.html"
 DIR="$HOME/ai-monitor-phone"
 PORT=8767
