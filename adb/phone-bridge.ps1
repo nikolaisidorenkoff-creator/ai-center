@@ -152,6 +152,7 @@ while ($true) {
         $path = $rawPath.Split('?')[0].TrimEnd('/').ToLowerInvariant()
         $statusCode = 200; $reason = 'OK'; $bodyText = ''; $contentType = 'application/json; charset=utf-8'
         if ($path -eq '/graph' -or $path -eq '/dashboard' -or $path -eq '/dashboard.html') {
+          try { if (Test-Path $graphHtmlFile) { $fresh = [IO.File]::ReadAllText($graphHtmlFile, [Text.Encoding]::UTF8); if ($fresh) { $graphHtml = $fresh } } } catch {}
           if ($graphHtml) { $bodyText = $graphHtml; $contentType = 'text/html; charset=utf-8' }
           else { $statusCode = 404; $reason = 'Not Found'; $bodyText = '{"error":"graph html missing"}' }
         } elseif ($path -eq '' -or $path -eq '/' -or $path -eq '/status' -or $path -eq '/status.html') {
