@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
-$u = 'https://www.kimi.ai/apiv2-files/sign-obj/kimi-fs%2Ffiles%2Fblob%2F453ea4b9f7bdf1c11112db8e1eb15399dea6e2495830267367f5f3abb4529382?filename=phone-check-optimize.ps1&sig=R3fVSyELK73S3H3Dd8-X8RgQFyI6PLHMszRFDOMrDPk=&t=o'
-$expected = '453ea4b9f7bdf1c11112db8e1eb15399dea6e2495830267367f5f3abb4529382'
+$u = 'https://www.kimi.ai/apiv2-files/sign-obj/kimi-fs%2Ffiles%2Fblob%2Fa29f670a0d72a8dc2eb4ebfef928ee649136bc4300af43086359ab7381706eba?filename=phone-check-optimize.ps1&sig=CrV04f76sRoNImRSCKuRSpHhmwdonFrU1jeSnnKwqkA=&t=o'
+$expected = 'a29f670a0d72a8dc2eb4ebfef928ee649136bc4300af43086359ab7381706eba'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('aimon-opt-' + [Guid]::NewGuid().ToString('N') + '.ps1')
 $curlExe = (Get-Command curl -All -ErrorAction SilentlyContinue | Where-Object { $_.CommandType -eq 'Application' } | Select-Object -First 1).Source
 $ok = $false
