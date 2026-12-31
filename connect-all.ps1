@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
-$BridgeUrl = 'https://raw.githubusercontent.com/nikolaisidorenkoff-creator/ai-center/2ad0580f5b6fcacc0e77f9bd21607e3015bcc364/adb/phone-bridge.ps1'
+$BridgeUrl = 'https://raw.githubusercontent.com/nikolaisidorenkoff-creator/ai-center/a5a06e5e8563b62603e59c1b2023c6a8b045036d/adb/phone-bridge.ps1'
 $StatusHtmlUrl = 'https://raw.githubusercontent.com/nikolaisidorenkoff-creator/ai-center/c1bfda8486595938fb9f49c0e193b6103d342c3a/adb/phone-status.html'
 $CollectorUrl = 'https://raw.githubusercontent.com/nikolaisidorenkoff-creator/ai-center/edb7c26a4ccb588eb766d1fb225bad903f6fadde/adb/aimon_collect.sh'
 
@@ -92,20 +92,33 @@ try {
   if (Test-Path $tokenFile) { $token = (Get-Content $tokenFile -Raw).Trim() }
   if (-not $token) { $token = ([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')).Substring(0, 40); [IO.File]::WriteAllText($tokenFile, $token, $utf8) }
 
-  if ($serLine) {
-    & $adb shell am force-stop com.termux 2>$null | Out-Null
+  $usbSer = $null
+  if ($serLine) { $usbSer = ($serLine.Trim() -split '\s+')[0]; & $adb -s $usbSer shell am force-stop com.termux 2>$null | Out-Null }
+  # Preserve Wi-Fi mode if phone-wifi-target.txt exists and answers; else USB serial
+  $bridgeTarget = ''
+  $wtFile = Join-Path $cacheDir 'phone-wifi-target.txt'
+  if (Test-Path $wtFile) {
+    $wt = (Get-Content $wtFile -Raw).Trim()
+    if ($wt) {
+      & $adb connect $wt 2>$null | Out-Null
+      $dl = ((& $adb devices 2>$null) -join "`n")
+      if ($dl -match [regex]::Escape($wt) + '\s+device') { $bridgeTarget = $wt }
+    }
+  }
+  if ($bridgeTarget) { Say ("Phone ADB target: Wi-Fi " + $bridgeTarget) 'Green' }
+  elseif ($usbSer) { $bridgeTarget = $usbSer; Say 'Phone ADB target: USB.' 'Green' }
+  else { Say 'Phone not currently in ADB - will use existing bridge if running.' 'Yellow' }
+
+  if ($bridgeTarget) {
     $collectorLocal = Join-Path $cacheDir 'aimon_collect.sh'
     try {
       Get-RemoteFile $CollectorUrl $collectorLocal
       $shText = [IO.File]::ReadAllText($collectorLocal) -replace "`r`n", "`n"
       [IO.File]::WriteAllText($collectorLocal, $shText, $utf8)
-      & $adb push $collectorLocal /data/local/tmp/aimon_collect.sh 2>$null | Out-Null
-      & $adb shell chmod 755 /data/local/tmp/aimon_collect.sh 2>$null | Out-Null
+      & $adb -s $bridgeTarget push $collectorLocal /data/local/tmp/aimon_collect.sh 2>$null | Out-Null
+      & $adb -s $bridgeTarget shell chmod 755 /data/local/tmp/aimon_collect.sh 2>$null | Out-Null
+      $phoneReady = $true
     } catch {}
-    $phoneReady = $true
-    Say 'Main phone connected in ADB.' 'Green'
-  } else {
-    Say 'Phone not currently in ADB - will use existing bridge if running.' 'Yellow'
   }
 
   # Updated bridge (serves /graph + reverse tunnels 18765/18766/18767)
@@ -125,6 +138,7 @@ try {
   Start-Sleep -Seconds 2
   & $adb forward --remove tcp:8767 2>$null | Out-Null
   $bArgs = '-NoProfile -ExecutionPolicy Bypass -File "' + $bridgePath + '" -AdbPath "' + $adb + '" -Port 8767 -Token ' + $token + ' -OutputDir "' + $Root + '"'
+  if ($bridgeTarget) { $bArgs += ' -TargetSerial "' + $bridgeTarget + '"' }
   $bProc = Start-HiddenProc $hostExe $bArgs $Root
   if ($bProc) { [IO.File]::WriteAllText($pidFile, [string]$bProc.Id, $utf8) }
 
@@ -350,9 +364,6 @@ New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
 $adb = Join-Path $cacheDir 'platform-tools\adb.exe'
 if (-not (Test-Path $adb)) { $adb = 'adb' }
 & $adb forward --remove tcp:8767 2>$null | Out-Null
-& $adb reverse tcp:18767 tcp:8767 2>$null | Out-Null
-& $adb reverse tcp:18766 tcp:8766 2>$null | Out-Null
-& $adb reverse tcp:18765 tcp:8765 2>$null | Out-Null
 $hostExe = (Get-Process -Id $PID).Path
 if (-not $hostExe) { $hostExe = 'powershell.exe' }
 function Test-PO([int]$p) {
@@ -365,6 +376,8 @@ if (-not (Test-PO 8767)) {
   $tk = if (Test-Path $tf) { (Get-Content $tf -Raw).Trim() } else { '' }
   if (Test-Path $bp) {
     $a = '-NoProfile -ExecutionPolicy Bypass -File "' + $bp + '" -AdbPath "' + $adb + '" -Port 8767 -Token ' + $tk + ' -OutputDir "' + $Root + '"'
+    $wtF = Join-Path $cacheDir 'phone-wifi-target.txt'
+    if (Test-Path $wtF) { $wtv = (Get-Content $wtF -Raw).Trim(); if ($wtv) { $a += ' -TargetSerial "' + $wtv + '"' } }
     Start-Process -FilePath $hostExe -ArgumentList $a -WorkingDirectory $Root -WindowStyle Hidden -RedirectStandardOutput (Join-Path $cacheDir 'bg-8767.out.log') -RedirectStandardError (Join-Path $cacheDir 'bg-8767.err.log')
   }
 }
@@ -392,21 +405,23 @@ foreach ($la in @(@('laptop-win','laptop',8766), @('ai-center','ai',8765))) {
   } catch {}
 
   # --- 8. Set reverse tunnels and open graph on PHONE and LAPTOP ---
-  & $adb reverse tcp:18767 tcp:8767 2>$null | Out-Null
-  & $adb reverse tcp:18766 tcp:8766 2>$null | Out-Null
-  & $adb reverse tcp:18765 tcp:8765 2>$null | Out-Null
+  $rArgs = @()
+  if ($bridgeTarget) { $rArgs = @('-s', $bridgeTarget) }
+  & $adb @rArgs reverse tcp:18767 tcp:8767 2>$null | Out-Null
+  & $adb @rArgs reverse tcp:18766 tcp:8766 2>$null | Out-Null
+  & $adb @rArgs reverse tcp:18765 tcp:8765 2>$null | Out-Null
 
   $pB64 = To-B64Url @{ version = 1; urls = $pUrls; altUrls = $pAlt; tokens = $pToks }
   $phoneGraphUrl = 'http://127.0.0.1:18767/graph#c=' + $pB64
-  & $adb shell input keyevent KEYCODE_WAKEUP 2>$null | Out-Null
-  & $adb shell input keyevent 82 2>$null | Out-Null
-  $chromeCheck = ((& $adb shell pm path com.android.chrome 2>$null) -join '')
+  & $adb @rArgs shell input keyevent KEYCODE_WAKEUP 2>$null | Out-Null
+  & $adb @rArgs shell input keyevent 82 2>$null | Out-Null
+  $chromeCheck = ((& $adb @rArgs shell pm path com.android.chrome 2>$null) -join '')
   if ($chromeCheck -match 'package:') {
     $amCmd = "am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -p com.android.chrome -d '$phoneGraphUrl'"
-    & $adb shell $amCmd 2>&1 | Out-Null
+    & $adb @rArgs shell $amCmd 2>&1 | Out-Null
   } else {
     $amCmd = "am start -a android.intent.action.VIEW -d '$phoneGraphUrl'"
-    & $adb shell $amCmd 2>&1 | Out-Null
+    & $adb @rArgs shell $amCmd 2>&1 | Out-Null
   }
   try { Start-Process $laptopUrl } catch {}
 
