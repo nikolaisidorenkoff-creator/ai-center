@@ -38,11 +38,15 @@ if (-not $createdNew) {
 # Remove stale ADB port forward on our port (from older installers) so our TcpListener can bind 127.0.0.1:Port
 try { & $AdbPath forward --remove ("tcp:" + $Port) 2>$null | Out-Null } catch {}
 try { & $AdbPath reverse 'tcp:18767' ("tcp:" + $Port) 2>$null | Out-Null } catch {}
+try { & $AdbPath reverse 'tcp:18766' 'tcp:8766' 2>$null | Out-Null } catch {}
 
 $remoteCmd = 'sh /data/local/tmp/aimon_collect.sh'
 $statusHtmlFile = Join-Path $cacheDir 'phone-status.html'
 $statusHtml = ''
 try { if (Test-Path $statusHtmlFile) { $statusHtml = [IO.File]::ReadAllText($statusHtmlFile, [Text.Encoding]::UTF8) } } catch {}
+$graphHtmlFile = Join-Path $OutputDir 'dashboard.html'
+$graphHtml = ''
+try { if (Test-Path $graphHtmlFile) { $graphHtml = [IO.File]::ReadAllText($graphHtmlFile, [Text.Encoding]::UTF8) } } catch {}
 $lastReverseMs = [long]-100000
 $metricsBody = $null
 $metricsTime = $null
@@ -106,7 +110,7 @@ while ($true) {
       if (($sw.ElapsedMilliseconds - $lastReverseMs) -ge 15000) {
         $lastReverseMs = $sw.ElapsedMilliseconds
         try { & $AdbPath reverse 'tcp:18767' ("tcp:" + $Port) 2>$null | Out-Null } catch {}
-        try { & $AdbPath reverse ("tcp:" + $Port) ("tcp:" + $Port) 2>$null | Out-Null } catch {}
+        try { & $AdbPath reverse 'tcp:18766' 'tcp:8766' 2>$null | Out-Null } catch {}
       }
     }
     while ($listener.Pending()) {
@@ -145,7 +149,10 @@ while ($true) {
         }
         $path = $rawPath.Split('?')[0].TrimEnd('/').ToLowerInvariant()
         $statusCode = 200; $reason = 'OK'; $bodyText = ''; $contentType = 'application/json; charset=utf-8'
-        if ($path -eq '' -or $path -eq '/' -or $path -eq '/status' -or $path -eq '/status.html') {
+        if ($path -eq '/graph' -or $path -eq '/dashboard' -or $path -eq '/dashboard.html') {
+          if ($graphHtml) { $bodyText = $graphHtml; $contentType = 'text/html; charset=utf-8' }
+          else { $statusCode = 404; $reason = 'Not Found'; $bodyText = '{"error":"graph html missing"}' }
+        } elseif ($path -eq '' -or $path -eq '/' -or $path -eq '/status' -or $path -eq '/status.html') {
           $bodyText = $statusHtml.Replace('__TOKEN__', $Token)
           $contentType = 'text/html; charset=utf-8'
         } elseif ($method -eq 'OPTIONS') {
