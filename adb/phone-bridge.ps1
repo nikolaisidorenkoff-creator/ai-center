@@ -4,7 +4,8 @@ param(
   [string]$Token = '',
   [string]$OutputDir = '',
   [string]$DeviceId = 'phone-main',
-  [double]$PollSeconds = 2.5
+  [double]$PollSeconds = 2.5,
+  [string]$TargetSerial = ''
 )
 # Phone HTTP bridge: serves /health and /metrics on 127.0.0.1 by polling phone over ADB shell.
 # No Termux, no Python on phone, no admin rights needed on Windows.
@@ -37,10 +38,20 @@ if (-not $createdNew) {
 
 # Remove stale ADB port forward on our port (from older installers) so our TcpListener can bind 127.0.0.1:Port
 try { & $AdbPath forward --remove ("tcp:" + $Port) 2>$null | Out-Null } catch {}
-try { & $AdbPath reverse 'tcp:18767' ("tcp:" + $Port) 2>$null | Out-Null } catch {}
-try { & $AdbPath reverse 'tcp:18766' 'tcp:8766' 2>$null | Out-Null } catch {}
-try { & $AdbPath reverse 'tcp:18765' 'tcp:8765' 2>$null | Out-Null } catch {}
+$isNetTarget = ($TargetSerial -match '^\d+\.\d+\.\d+\.\d+:\d+$')
+if ($isNetTarget) { try { & $AdbPath connect $TargetSerial 2>$null | Out-Null } catch {} }
 
+function Invoke-PhoneShell([string]$Cmd) {
+  if ($script:TargetSerial) { return ((& $script:AdbPath -s $script:TargetSerial shell $Cmd 2>$null) -join '') }
+  return ((& $script:AdbPath shell $Cmd 2>$null) -join '')
+}
+function Ensure-AdbReverse {
+  $revArgs = @()
+  if ($script:TargetSerial) { $revArgs = @('-s', $script:TargetSerial) }
+  foreach ($m in @(@('tcp:18767', ("tcp:" + $script:Port)), @('tcp:18766', 'tcp:8766'), @('tcp:18765', 'tcp:8765'))) {
+    try { & $script:AdbPath @revArgs reverse $m[0] $m[1] 2>$null | Out-Null } catch {}
+  }
+}
 $remoteCmd = 'sh /data/local/tmp/aimon_collect.sh'
 $statusHtmlFile = Join-Path $cacheDir 'phone-status.html'
 $statusHtml = ''
@@ -54,7 +65,11 @@ $metricsTime = $null
 
 function Update-PhoneCache {
   $raw = $null
-  try { $raw = (& $AdbPath shell $remoteCmd 2>$null) -join '' } catch { return $false }
+  try { $raw = Invoke-PhoneShell $remoteCmd } catch { $raw = '' }
+  if (-not $raw -and $script:isNetTarget) {
+    try { & $script:AdbPath connect $script:TargetSerial 2>$null | Out-Null; Start-Sleep -Milliseconds 600; $raw = Invoke-PhoneShell $remoteCmd } catch {}
+  }
+  if ($raw) { $raw = ($raw -join '') }
   if (-not $raw) { return $false }
   $i = $raw.IndexOf('{')
   $j = $raw.LastIndexOf('}')
@@ -110,9 +125,7 @@ while ($true) {
       Update-PhoneCache | Out-Null
       if (($sw.ElapsedMilliseconds - $lastReverseMs) -ge 15000) {
         $lastReverseMs = $sw.ElapsedMilliseconds
-        try { & $AdbPath reverse 'tcp:18767' ("tcp:" + $Port) 2>$null | Out-Null } catch {}
-        try { & $AdbPath reverse 'tcp:18766' 'tcp:8766' 2>$null | Out-Null } catch {}
-        try { & $AdbPath reverse 'tcp:18765' 'tcp:8765' 2>$null | Out-Null } catch {}
+        Ensure-AdbReverse
       }
     }
     while ($listener.Pending()) {
