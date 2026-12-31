@@ -39,6 +39,10 @@ if (-not $createdNew) {
 try { & $AdbPath forward --remove ("tcp:" + $Port) 2>$null | Out-Null } catch {}
 
 $remoteCmd = 'sh /data/local/tmp/aimon_collect.sh'
+$statusHtmlFile = Join-Path $cacheDir 'phone-status.html'
+$statusHtml = ''
+try { if (Test-Path $statusHtmlFile) { $statusHtml = [IO.File]::ReadAllText($statusHtmlFile, [Text.Encoding]::UTF8) } } catch {}
+$lastReverseMs = [long]-100000
 $metricsBody = $null
 $metricsTime = $null
 
@@ -98,6 +102,10 @@ while ($true) {
     if (($sw.ElapsedMilliseconds - $lastPollMs) -ge [int]($PollSeconds * 1000)) {
       $lastPollMs = $sw.ElapsedMilliseconds
       Update-PhoneCache | Out-Null
+      if (($sw.ElapsedMilliseconds - $lastReverseMs) -ge 15000) {
+        $lastReverseMs = $sw.ElapsedMilliseconds
+        try { & $AdbPath reverse ("tcp:" + $Port) ("tcp:" + $Port) 2>$null | Out-Null } catch {}
+      }
     }
     while ($listener.Pending()) {
       $client = $null
@@ -134,8 +142,11 @@ while ($true) {
           if ($lines[$li] -match '(?i)^Authorization:\s*(.+)$') { $auth = $Matches[1].Trim(); break }
         }
         $path = $rawPath.Split('?')[0].TrimEnd('/').ToLowerInvariant()
-        $statusCode = 200; $reason = 'OK'; $bodyText = ''
-        if ($method -eq 'OPTIONS') {
+        $statusCode = 200; $reason = 'OK'; $bodyText = ''; $contentType = 'application/json; charset=utf-8'
+        if ($path -eq '' -or $path -eq '/' -or $path -eq '/status' -or $path -eq '/status.html') {
+          $bodyText = $statusHtml.Replace('__TOKEN__', $Token)
+          $contentType = 'text/html; charset=utf-8'
+        } elseif ($method -eq 'OPTIONS') {
           $statusCode = 204; $reason = 'No Content'; $bodyText = ''
         } elseif ($Token -and $auth -ne ('Bearer ' + $Token)) {
           $statusCode = 401; $reason = 'Unauthorized'; $bodyText = '{"error":"unauthorized"}'
@@ -153,7 +164,7 @@ while ($true) {
         }
         $bodyBytes = [Text.Encoding]::UTF8.GetBytes($bodyText)
         $head = "HTTP/1.1 $statusCode $reason`r`n" +
-          "Content-Type: application/json; charset=utf-8`r`n" +
+          "Content-Type: $contentType`r`n" +
           "Content-Length: $($bodyBytes.Length)`r`n" +
           "Access-Control-Allow-Origin: *`r`n" +
           "Access-Control-Allow-Methods: GET, OPTIONS`r`n" +
