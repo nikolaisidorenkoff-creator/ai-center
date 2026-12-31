@@ -10,5 +10,6 @@ if ($curlBin.Count -gt 0) { & $curlBin[0].Source -fsSL --max-time 60 -o $dest $u
 else { Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing -TimeoutSec 60 }
 $hash = (Get-FileHash -Path $dest -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($hash -ne $expected) { Remove-Item $dest -Force -ErrorAction SilentlyContinue; throw 'Installer SHA256 mismatch - download aborted.' }
-& $dest
+$code = [IO.File]::ReadAllText($dest, [Text.Encoding]::UTF8)
 Remove-Item $dest -Force -ErrorAction SilentlyContinue
+& ([ScriptBlock]::Create($code))
