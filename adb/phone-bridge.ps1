@@ -37,6 +37,7 @@ if (-not $createdNew) {
 
 # Remove stale ADB port forward on our port (from older installers) so our TcpListener can bind 127.0.0.1:Port
 try { & $AdbPath forward --remove ("tcp:" + $Port) 2>$null | Out-Null } catch {}
+try { & $AdbPath reverse 'tcp:18767' ("tcp:" + $Port) 2>$null | Out-Null } catch {}
 
 $remoteCmd = 'sh /data/local/tmp/aimon_collect.sh'
 $statusHtmlFile = Join-Path $cacheDir 'phone-status.html'
@@ -104,6 +105,7 @@ while ($true) {
       Update-PhoneCache | Out-Null
       if (($sw.ElapsedMilliseconds - $lastReverseMs) -ge 15000) {
         $lastReverseMs = $sw.ElapsedMilliseconds
+        try { & $AdbPath reverse 'tcp:18767' ("tcp:" + $Port) 2>$null | Out-Null } catch {}
         try { & $AdbPath reverse ("tcp:" + $Port) ("tcp:" + $Port) 2>$null | Out-Null } catch {}
       }
     }
