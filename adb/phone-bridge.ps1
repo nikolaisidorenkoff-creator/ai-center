@@ -39,6 +39,7 @@ if (-not $createdNew) {
 try { & $AdbPath forward --remove ("tcp:" + $Port) 2>$null | Out-Null } catch {}
 try { & $AdbPath reverse 'tcp:18767' ("tcp:" + $Port) 2>$null | Out-Null } catch {}
 try { & $AdbPath reverse 'tcp:18766' 'tcp:8766' 2>$null | Out-Null } catch {}
+try { & $AdbPath reverse 'tcp:18765' 'tcp:8765' 2>$null | Out-Null } catch {}
 
 $remoteCmd = 'sh /data/local/tmp/aimon_collect.sh'
 $statusHtmlFile = Join-Path $cacheDir 'phone-status.html'
@@ -111,6 +112,7 @@ while ($true) {
         $lastReverseMs = $sw.ElapsedMilliseconds
         try { & $AdbPath reverse 'tcp:18767' ("tcp:" + $Port) 2>$null | Out-Null } catch {}
         try { & $AdbPath reverse 'tcp:18766' 'tcp:8766' 2>$null | Out-Null } catch {}
+        try { & $AdbPath reverse 'tcp:18765' 'tcp:8765' 2>$null | Out-Null } catch {}
       }
     }
     while ($listener.Pending()) {
