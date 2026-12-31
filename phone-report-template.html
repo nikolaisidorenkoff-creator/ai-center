@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Проверка и оптимизация телефона</title>
+<style>
+body{margin:0;background:radial-gradient(ellipse at 50% 15%,#10233f,#050810 75%);color:#eef4ff;font-family:'Segoe UI',Arial,sans-serif;padding:24px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto}
+h1{margin:0 0 4px;color:#38f2ff;font-size:25px} h2{margin:22px 0 10px;color:#7ef9c4;font-size:16px}
+.sub{color:#8ea6c8;font-size:13px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{background:rgba(15,28,50,.92);border:1px solid #23406b;border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.card .k{color:#8ea6c8;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.card .v{font-size:22px;font-weight:700;margin:6px 0 2px;color:#f3f8ff}
+.card .d{font-size:12px;color:#2ef2a0}.card .d.mut{color:#8ea6c8}
+.badge{display:inline-block;padding:4px 11px;border-radius:14px;font-size:12px;font-weight:600;margin:3px 6px 3px 0}
+.badge.ok{background:#0d3328;color:#5ff5b8;border:1px solid #1f7a5c}.badge.warn{background:#3a2a10;color:#ffc95e;border:1px solid #8a6218}
+pre{background:#08111f;border:1px solid #1d3458;border-radius:8px;padding:12px;font-size:11px;overflow:auto;color:#b8cce8}
+details{margin-top:12px;color:#8ea6c8;font-size:13px}
+code{color:#7ef9c4;background:#0a1728;padding:2px 6px;border-radius:4px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Проверка и оптимизация телефона</h1>
+<div class="sub">@@MODEL@@ · Android @@ANDROID@@ (SDK @@SDK@@) · патч безопасности @@PATCH@@ · Wi-Fi @@WIFI_IP@@ · сотовая сеть @@NET_TYPE@@ · отчёт @@TIME_STR@@</div>
+
+<h2>Результаты «было → стало»</h2>
+<div class="grid">
+  <div class="card"><div class="k">Батарея</div><div class="v">@@BAT_B@@% → @@BAT_A@@%</div><div class="d">@@BAT_TEXT@@ · температура @@BAT_TEMP@@ °C</div></div>
+  <div class="card"><div class="k">Свободная оперативная память</div><div class="v">@@RAM_B@@ → @@RAM_A@@ МБ</div><div class="d mut">изменение: @@RAM_DELTA_TXT@@ МБ (всего ~@@RAM_TOT_GB@@ ГБ) · подкачка занято @@SWAP_A@@ МБ</div></div>
+  <div class="card"><div class="k">Свободно во внутренней памяти</div><div class="v">@@DISK_B@@ → @@DISK_A@@ ГБ</div><div class="d">эффект очистки кэша: @@DISK_DELTA_TXT@@ ГБ · занято @@DISK_PCT_A@@% из ~@@DISK_TOT@@ ГБ</div></div>
+  <div class="card"><div class="k">Средняя загрузка CPU (1/5/15 мин)</div><div class="v">@@LOAD@@</div><div class="d mut">время работы с перезагрузки: @@UPTIME_H@@ ч</div></div>
+</div>
+
+<h2>Службы мониторинга и питание</h2>
+<div class="card">
+  <span class="badge @@C_AIMON@@">@@T_AIMON@@</span>
+  <span class="badge @@C_WHITE@@">@@T_WHITE@@</span>
+  <span class="badge @@C_BUCKET@@">@@T_BUCKET@@</span>
+  <span class="badge @@C_WIFI@@">@@T_WIFI@@</span>
+  <span class="badge @@C_THERM@@">@@T_THERM@@</span>
+  <div style="margin-top:10px;font-size:13px;color:#c5d6ef">
+    Старые фоновые процессы Termux: до проверки — <b>@@TERM_B@@</b>, после — <b>@@TERM_A@@</b>.<br>
+    Политика сна Wi-Fi: было <b>@@WS_B@@</b> → стало <b>@@WS_A@@</b>. Режим <code>2</code> не даёт телефону разрывать Wi-Fi при выключенном экране — беспроводной мониторинг и ADB стабильнее. Вернуть как было можно командой <code>adb shell settings put global wifi_sleep_policy @@WS_B@@</code>.<br>
+    Системный режим энергосбережения Android: @@SAVER_TXT@@ (настройку самого пользователя скрипт не менял).<br>
+    ADB-туннели переподключены под текущие порты ноутбука: порт <code>18767</code> → мост <code>8767</code>, порт <code>18766</code> → ноутбук (<code>@@LPORT@@</code>)@@AITUNNEL_TXT@@.
+  </div>
+</div>
+
+<h2>Топ процессов телефона по нагрузке (снимок до оптимизации)</h2>
+<pre>@@TOP_BEFORE@@</pre>
+
+<details><summary>Журнал выполненных команд (нажмите, чтобы раскрыть)</summary>
+<h2>Перезапуск фоновой службы AIMon</h2><pre>@@LOG_SVC@@</pre>
+<h2>Очистка системного кэша</h2><pre>@@LOG_CACHE@@</pre>
+<h2>Оптимизация флеш-памяти (FSTRIM)</h2><pre>@@LOG_TRIM@@</pre>
+</details>
+<div class="sub" style="margin-top:18px;font-size:12px;color:#647c9e">Личные данные (фото, сообщения, контакты, документы, пароли) не читались и не удалялись. Все применённые изменения обратимы.</div>
+</div></body></html>
