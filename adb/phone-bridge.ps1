@@ -1,3 +1,4 @@
+
 param(
   [string]$AdbPath = 'adb',
   [int]$Port = 8767,
@@ -102,7 +103,7 @@ function Ensure-Listener {
   if ($script:listener -ne $null) { return $true }
   try {
     $l = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)
-    $l.Server.SetSocketOption([System.Net.Sockets.SocketOptionLevel]::Socket, [System.Net.Sockets.SocketOptionName]::ReuseAddress, $true)
+    try { $l.Server.ExclusiveAddressUse = $true } catch {}
     $l.Start(64)
     $script:listener = $l
     Bridge-Log ("Listening on http://127.0.0.1:$Port")
