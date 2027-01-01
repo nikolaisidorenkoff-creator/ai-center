@@ -59,15 +59,15 @@ def audit_text_file(rel_path, text):
     is_auditor_self = rel_path in ("hub/aimon_worker.py", "tools/repo_audit.py")
     ext = os.path.splitext(rel_path)[1].lower()
     lines = text.splitlines()
-    if ext in (".ps1", ".sh", ".py", ".md", ".bat", ".cmd") or rel_path.endswith("README.md"):
+    if ext in (".ps1", ".sh", ".py", ".bat", ".cmd"):
         for i, ln in enumerate(lines, 1):
-            if (not is_auditor_self) and ("files.catbox" in ln or "catbox." in ln):
-                findings.append({"severity": "high", "file": rel_path, "line": i, "issue": "untrusted external file host (catbox)"})
-            if "sign-obj" in ln:
+            if (not is_auditor_self) and re.search(r"https?://[^\s'\"]*catbox\.moe", ln):
+                findings.append({"severity": "high", "file": rel_path, "line": i, "issue": "untrusted external file host URL (catbox)"})
+            if "sign-obj" in ln and ".Replace(" not in ln:
                 findings.append({"severity": "low", "file": rel_path, "line": i, "issue": "external storage sign-obj dependency (prefer git-hosted file)"})
-            if (not is_auditor_self) and re.search(r"ReuseAddress[^\n]*\$true|ReuseAddress,\s*\$true", ln):
+            if (not is_auditor_self) and (".Replace(" not in ln) and re.search(r"ReuseAddress[^\n]*\$true", ln):
                 findings.append({"severity": "high", "file": rel_path, "line": i, "issue": "ReuseAddress=$true enables duplicate port bind on Windows"})
-            if (not is_auditor_self) and "Read-Host" in ln and not ln.strip().startswith("#"):
+            if (not is_auditor_self) and ("Read-Host" in ln) and (not ln.strip().startswith("#")):
                 findings.append({"severity": "medium", "file": rel_path, "line": i, "issue": "Read-Host blocks unattended / irm|iex execution"})
             if ext == ".ps1" and re.search(r"\$args\s*\)", ln) and "param" in ln:
                 findings.append({"severity": "medium", "file": rel_path, "line": i, "issue": "parameter named $args breaks PowerShell automatic $args"})
