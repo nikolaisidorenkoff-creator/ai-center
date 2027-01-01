@@ -1,0 +1,86 @@
+name: ai-center-repo-guardian
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [ai-center-audit]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ai-center-repo-guardian
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python syntax check
+        run: python3 -m py_compile hub/*.py tools/*.py
+
+      - name: Shell syntax check
+        run: |
+          set -e
+          for f in nodes/*.sh adb/*.sh; do
+            [ -e "$f" ] || continue
+            bash -n "$f"
+          done
+
+      - name: PowerShell parser + irm|iex ASCII check
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errs)
+            if ($errs -and $errs.Count -gt 0) {
+              $failed = $true
+              Write-Host "SYNTAX FAIL: $($_.FullName) -> $($errs[0].Message)"
+            }
+          }
+          foreach ($f in @('win/install-ai-center.ps1')) {
+            $bytes = [IO.File]::ReadAllBytes((Resolve-Path $f))
+            $nonAscii = @($bytes | Where-Object { $_ -gt 127 }).Count
+            if ($nonAscii -gt 0) { $failed = $true; Write-Host "NON-ASCII in $f ($nonAscii bytes)" }
+          }
+          if ($failed) { exit 1 }
+          Write-Host "All PowerShell files parsed OK; installer is pure ASCII."
+
+      - name: Security and reliability audit
+        run: python3 tools/repo_audit.py --out audit-report.json
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-center-audit-report
+          path: audit-report.json
+          retention-days: 14
+
+      - name: Open issue on guardian failure
+        if: failure() && github.event_name != 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = 'AI-Center Guardian: проверка репозитория не пройдена';
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo, state: 'open', labels: ['guardian-failure']
+            });
+            if (!issues.some(i => i.title === title)) {
+              await github.rest.issues.create({
+                owner: context.repo.owner, repo: context.repo.repo, title,
+                labels: ['guardian-failure'],
+                body: `Автономный агент Guardian обнаружил ошибку в проверке (syntax / audit).\n\nЗапуск: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n\nОткройте лог запуска и артефакт audit-report.json.`
+              });
+            }
